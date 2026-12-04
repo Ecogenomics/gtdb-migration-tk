@@ -1174,13 +1174,22 @@ it, which `update_metadata_db` loads as NULL, and the log ends with a line for
 each file, `Identified <n> genomes with a missing <file> file, e.g.: ...`: a
 WARNING for the statistics and the GenBank file, which every assembly has, and
 INFO for the GFF, which NCBI publishes only for the assemblies it annotated (121
-of 300 r237 genomes drawn at random had none). Three of its columns are not
-loaded, the database having no field for them: `ncbi_contig_l50`,
-`ncbi_component_count` and `ncbi_metagenome_source`.
-`ncbi_isolation_source` and `ncbi_lat_lon` are, since 0.1.55, and since 0.1.78
-`ncbi_country` and `ncbi_protein_count`; loading the table sets them, as every
-field it loads, to NULL for every genome it gives no value, unless
-`--do_not_null_field` is given.
+of 300 r237 genomes drawn at random had none). Two of its columns are not
+loaded, the database having no field for them: `ncbi_contig_l50` and
+`ncbi_component_count`. `ncbi_isolation_source` and `ncbi_lat_lon` are, since
+0.1.55, since 0.1.78 `ncbi_country` and `ncbi_protein_count`, and since 0.1.88
+`ncbi_metagenome_source`; loading the table sets them, as every field it loads,
+to NULL for every genome it gives no value, unless `--do_not_null_field` is
+given.
+
+`ncbi_metagenome_source` is the source feature's `/metagenome_source`, NCBI's
+name for the metagenome a MAG or SAG was taken from, as in `marine metagenome`
+(GTDB issue Ecogenomics/gtdb.ecogenomic.org#57). It was written and not loaded
+until 0.1.88, and a database older than that has no column for it: it is added
+to `metadata_ncbi`, and to the end of `metadata_view`, before the table is
+loaded, as the LTP fields of 0.1.80 were; `update_metadata_db` adds no column,
+and given the table without it fails, writing nothing. For r237 the script and
+its log are in `release237/processing/add_ncbi_metagenome_source/`.
 
 `ncbi_country` is the source feature's `/geo_loc_name`, or `/country` in a
 GenBank file older than NCBI's renaming of it, as in `China: Jiangsu; Nanjing`.
