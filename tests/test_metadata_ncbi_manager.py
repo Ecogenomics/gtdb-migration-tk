@@ -459,6 +459,18 @@ class ReadingAsLittleAsItCan(TempDirCase):
         fields = dict(zip(N.NCBIMetaDir().gbff_fields, N.NCBIMetaDir()._parse_gbff(self.gbff(older))))
         self.assertEqual(fields['country'], 'USA: Los Angeles')
 
+    def test_the_metagenome_source_is_the_source_features_qualifier_and_empty_without_one(self):
+        # GCA_047404195.1, a single-cell genome, is /metagenome_source="marine
+        # metagenome": what GTDB issue 57 asked to have shown
+        with_source = GBFF.replace('                     /lat_lon',
+                                   '                     /metagenome_source="marine metagenome"\n'
+                                   '                     /lat_lon')
+        fields = dict(zip(N.NCBIMetaDir().gbff_fields, N.NCBIMetaDir()._parse_gbff(self.gbff(with_source))))
+        self.assertEqual((fields['metagenome_source'], fields['lat_lon']), ('marine metagenome', '27.47 S 153.02 E'))
+
+        fields = dict(zip(N.NCBIMetaDir().gbff_fields, N.NCBIMetaDir()._parse_gbff(self.gbff(GBFF))))
+        self.assertEqual(fields['metagenome_source'], '')
+
     def test_the_protein_count_is_the_cds_features_with_a_protein_a_split_one_once(self):
         # NCBI's 'CDSs (with protein)': over four r237 genomes it is what the
         # GenBank file's annotation summary says, where the CDS lines are more
@@ -516,21 +528,22 @@ class TheNcbiDirCommandLine(TempDirCase):
         self.assertEqual(manager.description_table[N.NCBI_DIR_TABLE], ['metadata_ncbi_assembly.desc.tsv'])
         self.assertNotEqual(N.NCBI_DIR_TABLE, NCBI_ASSEMBLY_TABLE)
 
-    def test_every_column_is_loaded_but_the_three_the_database_has_no_field_for(self):
+    def test_every_column_is_loaded_but_the_two_the_database_has_no_field_for(self):
         # ncbi_isolation_source and ncbi_lat_lon were read from the GenBank file
         # and never loaded, the description not naming them, and the country was
-        # read as ncbi_geo_loc_name until 0.1.78; the database has no column for
-        # these three (checked against gtdb_r237_dev)
+        # read as ncbi_geo_loc_name until 0.1.78; ncbi_metagenome_source was
+        # written and not loaded until 0.1.88, metadata_ncbi having no column for
+        # it. The database has no column for these two (checked against gtdb_r237_dev)
         path = os.path.join(os.path.dirname(metadata_database_manager.__file__),
                             'data_files', 'table_description', 'metadata_ncbi_assembly.desc.tsv')
         with open(path) as handle:
-            described = {line.split('\t')[0] for line in handle if line.strip()}
+            described = {line.split('\t')[0]: line.rstrip('\n').split('\t') for line in handle if line.strip()}
         written = set(N.NCBIMetaDir().header().rstrip('\n').split('\t')[1:])
 
-        self.assertEqual(written - described, {'ncbi_contig_l50', 'ncbi_component_count',
-                                               'ncbi_metagenome_source'})
-        self.assertLessEqual({'ncbi_isolation_source', 'ncbi_lat_lon', 'ncbi_country', 'ncbi_protein_count'},
-                             described)
+        self.assertEqual(written - set(described), {'ncbi_contig_l50', 'ncbi_component_count'})
+        self.assertLessEqual({'ncbi_isolation_source', 'ncbi_lat_lon', 'ncbi_country', 'ncbi_protein_count',
+                              'ncbi_metagenome_source'}, set(described))
+        self.assertEqual(described['ncbi_metagenome_source'][2:], ['TEXT', 'metadata_ncbi'])
 
     def test_the_organism_name_is_neither_written_nor_described_update_ncbi_tax_db_alone_writes_it(self):
         # the assembly report's name was loaded from this table, after update_ncbi_tax_db
